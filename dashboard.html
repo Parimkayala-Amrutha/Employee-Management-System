@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employee Management System</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f5fa;color:#222}
+header{background:#243b64;color:white;padding:18px 25px;display:flex;justify-content:space-between;align-items:center}
+header h2{margin:0}
+header button{background:#e74c3c;color:white;border:0;padding:10px 16px;border-radius:5px;cursor:pointer}
+.container{display:flex;min-height:calc(100vh - 65px)}
+.sidebar{width:220px;background:#172b4d;padding:20px 10px}
+.sidebar button{width:100%;padding:14px;margin:5px 0;background:transparent;color:white;border:0;text-align:left;cursor:pointer;border-radius:5px}
+.sidebar button:hover{background:#34527d}
+main{flex:1;padding:25px}
+.section{display:none}
+.section.active{display:block}
+.card{background:white;padding:22px;border-radius:10px;box-shadow:0 2px 10px #0001;margin-bottom:20px}
+input{padding:11px;margin:7px 5px 7px 0;border:1px solid #ccc;border-radius:5px}
+.form-input{width:100%;display:block}
+.primary{background:#2457a7;color:white;border:0;padding:11px 18px;border-radius:5px;cursor:pointer;margin:5px}
+.edit{background:#e69a20;color:white;border:0;padding:7px 10px;cursor:pointer;border-radius:4px}
+.delete{background:#df3d3d;color:white;border:0;padding:7px 10px;cursor:pointer;border-radius:4px}
+.view{background:#238b57;color:white;border:0;padding:7px 10px;cursor:pointer;border-radius:4px}
+table{width:100%;border-collapse:collapse;background:white;margin-top:15px}
+th,td{padding:12px;border:1px solid #ddd;text-align:left}
+th{background:#243b64;color:white}
+#searchBox{width:100%;max-width:400px}
+@media(max-width:650px){
+.container{display:block}
+.sidebar{width:100%}
+.sidebar button{width:48%;display:inline-block}
+main{padding:12px}
+.card{overflow-x:auto}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>Employee Management System</h2>
+    <button onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+
+<nav class="sidebar">
+    <button onclick="showSection('home')">Dashboard</button>
+    <button onclick="showSection('add')">Add Employee</button>
+    <button onclick="showSection('view')">View Employees</button>
+    <button onclick="showSection('search')">Search Employee</button>
+    <button onclick="showSection('profile')">Employee Profile</button>
+</nav>
+
+<main>
+
+<section id="home" class="section active">
+    <div class="card">
+        <h2>Welcome Admin</h2>
+        <h3>Total Employees: <span id="totalEmployees">0</span></h3>
+        <p>Manage your employee details here.</p>
+    </div>
+</section>
+
+<section id="add" class="section">
+    <div class="card">
+        <h2 id="formTitle">Add Employee</h2>
+        <input type="hidden" id="editId">
+
+        <input class="form-input" id="empName" placeholder="Employee Name">
+        <input class="form-input" id="empEmail" type="email" placeholder="Email">
+        <input class="form-input" id="empDepartment" placeholder="Department">
+        <input class="form-input" id="empDesignation" placeholder="Designation">
+        <input class="form-input" id="empPhone" placeholder="Phone Number">
+
+        <button class="primary" onclick="saveEmployee()">Save Employee</button>
+        <button class="primary" onclick="clearForm()">Clear</button>
+        <p id="message"></p>
+    </div>
+</section>
+
+<section id="view" class="section">
+    <div class="card">
+        <h2>View Employees</h2>
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Name</th><th>Email</th>
+                        <th>Department</th><th>Designation</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeeTable"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section id="search" class="section">
+    <div class="card">
+        <h2>Search Employee</h2>
+        <input id="searchBox" placeholder="Search by name, ID, email or department" oninput="searchEmployee()">
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Name</th><th>Email</th>
+                        <th>Department</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="searchTable"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section id="profile" class="section">
+    <div class="card">
+        <h2>Employee Profile</h2>
+        <div id="profileDetails">View Employees lo View button click chesthe employee profile ikkada open avuthundi.</div>
+    </div>
+</section>
+
+</main>
+</div>
+
+<script>
+let employees = JSON.parse(localStorage.getItem("employees")) || [];
+
+function saveData(){
+    localStorage.setItem("employees",JSON.stringify(employees));
+}
+
+function showSection(sectionId){
+    document.querySelectorAll(".section").forEach(section=>{
+        section.classList.remove("active");
+    });
+
+    document.getElementById(sectionId).classList.add("active");
+
+    if(sectionId==="view") displayEmployees();
+    if(sectionId==="search") searchEmployee();
+    updateTotal();
+}
+
+function saveEmployee(){
+    const id=document.getElementById("editId").value;
+    const name=document.getElementById("empName").value.trim();
+    const email=document.getElementById("empEmail").value.trim();
+    const department=document.getElementById("empDepartment").value.trim();
+    const designation=document.getElementById("empDesignation").value.trim();
+    const phone=document.getElementById("empPhone").value.trim();
+
+    if(!name || !email || !department || !designation || !phone){
+        alert("Please fill all employee details");
+        return;
+    }
+
+    if(id){
+        const index=employees.findIndex(e=>e.id===Number(id));
+        if(index!==-1){
+            employees[index]={id:Number(id),name,email,department,designation,phone};
+        }
+        document.getElementById("message").textContent="Employee updated successfully!";
+    }else{
+        const newId=employees.length ? Math.max(...employees.map(e=>e.id))+1 : 1;
+        employees.push({id:newId,name,email,department,designation,phone});
+        document.getElementById("message").textContent="Employee added successfully!";
+    }
+
+    saveData();
+    clearForm();
+    displayEmployees();
+    updateTotal();
+}
+
+function clearForm(){
+    document.getElementById("editId").value="";
+    document.getElementById("empName").value="";
+    document.getElementById("empEmail").value="";
+    document.getElementById("empDepartment").value="";
+    document.getElementById("empDesignation").value="";
+    document.getElementById("empPhone").value="";
+    document.getElementById("formTitle").textContent="Add Employee";
+}
+
+function displayEmployees(){
+    const table=document.getElementById("employeeTable");
+    table.innerHTML="";
+
+    if(employees.length===0){
+        table.innerHTML="<tr><td colspan='6'>No employees found</td></tr>";
+        return;
+    }
+
+    employees.forEach(emp=>{
+        table.innerHTML+=`
+        <tr>
+            <td>${emp.id}</td>
+            <td>${escapeHTML(emp.name)}</td>
+            <td>${escapeHTML(emp.email)}</td>
+            <td>${escapeHTML(emp.department)}</td>
+            <td>${escapeHTML(emp.designation)}</td>
+            <td>
+                <button class="view" onclick="viewProfile(${emp.id})">View</button>
+                <button class="edit" onclick="editEmployee(${emp.id})">Edit</button>
+                <button class="delete" onclick="deleteEmployee(${emp.id})">Delete</button>
+            </td>
+        </tr>`;
+    });
+}
+
+function searchEmployee(){
+    const value=document.getElementById("searchBox").value.toLowerCase().trim();
+    const table=document.getElementById("searchTable");
+    table.innerHTML="";
+
+    const results=employees.filter(emp=>
+        String(emp.id).includes(value) ||
+        emp.name.toLowerCase().includes(value) ||
+        emp.email.toLowerCase().includes(value) ||
+        emp.department.toLowerCase().includes(value)
+    );
+
+    if(results.length===0){
+        table.innerHTML="<tr><td colspan='5'>No employees found</td></tr>";
+        return;
+    }
+
+    results.forEach(emp=>{
+        table.innerHTML+=`
+        <tr>
+            <td>${emp.id}</td>
+            <td>${escapeHTML(emp.name)}</td>
+            <td>${escapeHTML(emp.email)}</td>
+            <td>${escapeHTML(emp.department)}</td>
+            <td><button class="view" onclick="viewProfile(${emp.id})">View Profile</button></td>
+        </tr>`;
+    });
+}
+
+function viewProfile(id){
+    const emp=employees.find(e=>e.id===id);
+
+    if(!emp){
+        alert("Employee not found");
+        return;
+    }
+
+    document.getElementById("profileDetails").innerHTML=`
+        <h3>Employee ID: ${emp.id}</h3>
+        <p><b>Name:</b> ${escapeHTML(emp.name)}</p>
+        <p><b>Email:</b> ${escapeHTML(emp.email)}</p>
+        <p><b>Department:</b> ${escapeHTML(emp.department)}</p>
+        <p><b>Designation:</b> ${escapeHTML(emp.designation)}</p>
+        <p><b>Phone:</b> ${escapeHTML(emp.phone)}</p>
+    `;
+
+    showSection("profile");
+}
+
+function editEmployee(id){
+    const emp=employees.find(e=>e.id===id);
+    if(!emp)return;
+
+    document.getElementById("editId").value=emp.id;
+    document.getElementById("empName").value=emp.name;
+    document.getElementById("empEmail").value=emp.email;
+    document.getElementById("empDepartment").value=emp.department;
+    document.getElementById("empDesignation").value=emp.designation;
+    document.getElementById("empPhone").value=emp.phone;
+    document.getElementById("formTitle").textContent="Update Employee";
+
+    showSection("add");
+}
+
+function deleteEmployee(id){
+    if(confirm("Are you sure you want to delete this employee?")){
+        employees=employees.filter(emp=>emp.id!==id);
+        saveData();
+        displayEmployees();
+        searchEmployee();
+        updateTotal();
+        document.getElementById("profileDetails").textContent="Select an employee to view profile.";
+    }
+}
+
+function updateTotal(){
+    document.getElementById("totalEmployees").textContent=employees.length;
+}
+
+function escapeHTML(value){
+    return String(value).replace(/[&<>"']/g, char=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[char]);
+}
+
+function logout(){
+    window.location.href="index.html";
+}
+
+displayEmployees();
+updateTotal();
+</script>
+
+</body>
+</html>
